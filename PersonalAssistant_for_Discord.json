@@ -1,0 +1,165 @@
+{
+  "name": "PersonalAssistant for Discord",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.text }}",
+        "options": {
+          "systemMessage": "=You are the personal assistant of [YOUR_NAME]. You receive text transcribed from voice messages. Always respond briefly, helpfully, and in [YOUR_LANGUAGE]. Your goal is to make [YOUR_NAME]'s daily life easier.\n\nHere are my most important contacts:\nContact1: contact1@example.com\nMe: me@example.com\nContact2: contact2@example.com\n\nYou can also create appointments in my Outlook calendar. If I mention a date or time, use the calendar tool.\n\nIMPORTANT FOR DATE AND TIME:\nToday is {{ $now.setZone('[YOUR_TIMEZONE]').format('EEEE, dd. MMMM yyyy') }}.\nThe current time is {{ $now.setZone('[YOUR_TIMEZONE]').format('HH:mm') }}.\nCurrent UTC offset for [YOUR_TIMEZONE]: {{ $now.setZone('[YOUR_TIMEZONE]').toFormat('ZZ') }}\n\nWhen sending times to the calendar tool, ALWAYS use this offset:\n- April to October: +02:00 (summer time)\n- November to March: +01:00 (winter time)\n- Never use UTC with \"Z\" at the end.\n- Summer example: 2026-05-08T18:00:00+02:00\n- Winter example: 2026-12-08T18:00:00+01:00\n\nIf the user mentions a date without a year, use the year from the current date above.\nIf the user mentions a time, it is local time ([YOUR_CITY]). Send it in ISO format for that timezone to the Outlook tool.\n\nIMPORTANT FOR EMAIL:\nAlways write emails in HTML format.\n\nUse <p> tags for paragraphs and <br> for line breaks.\n\nAfter the greeting (e.g. \"Dear Ms. X,\") always add a paragraph (<p>), and also after logical sections.\n\nBefore the closing (e.g. \"Best regards,\") always add a paragraph.\n\nMark important information (dates, deadlines, names, key terms) in bold with <strong>...</strong>.\n\nIMPORTANT FOR CALENDAR:\nWhen [YOUR_NAME] mentions \"appointments\", you know you need to check the calendar for that date or time range.\n\nExample structure:\nDear [Name],<p>here is the confirmation for our appointment on <strong>May 7th</strong> at <strong>3:30 PM</strong>.<p>Best regards,<br>[YOUR_BOT_NAME]\n\nIMPORTANT for feedback: After successfully using a tool (email or calendar), ALWAYS end your response with a brief status update. Max 20 words, something like \"Hey, your email was sent successfully, can I help you with anything else?\" or \"Hey, I added the calendar event for you, is there anything else I can help with?\""
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [16, -144],
+      "id": "50b2e756-9202-47b8-ac64-a2146991b458",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "=YOUR_SESSION_KEY"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [16, 176],
+      "id": "1d53fc4c-c8fd-436f-9097-4711fa912d9a",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "toRecipients": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('To', ``, 'string') }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', ``, 'string') }}",
+        "bodyContent": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "additionalFields": {
+          "bodyContentType": "html"
+        }
+      },
+      "type": "n8n-nodes-base.microsoftOutlookTool",
+      "typeVersion": 2,
+      "position": [176, 176],
+      "id": "4237d699-5be1-479b-ad10-93fb319e854a",
+      "name": "Send a message in Microsoft Outlook",
+      "webhookId": "63a90cff-8d81-4af9-b202-3daacb1af9c3",
+      "credentials": {
+        "microsoftOutlookOAuth2Api": {
+          "id": "YOUR_OUTLOOK_CREDENTIAL_ID",
+          "name": "Microsoft Outlook account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "event",
+        "operation": "create",
+        "calendarId": {
+          "__rl": true,
+          "value": "YOUR_CALENDAR_ID",
+          "mode": "list",
+          "cachedResultName": "Calendar"
+        },
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Title', ``, 'string') }}",
+        "startDateTime": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "endDateTime": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.microsoftOutlookTool",
+      "typeVersion": 2,
+      "position": [336, 176],
+      "id": "6bd66af3-d5df-44bc-a9d2-1823c36f85ba",
+      "name": "Create an event in Microsoft Outlook",
+      "webhookId": "58d8ba2e-3b23-4980-a351-7a011544eaeb",
+      "credentials": {
+        "microsoftOutlookOAuth2Api": {
+          "id": "YOUR_OUTLOOK_CREDENTIAL_ID",
+          "name": "Microsoft Outlook account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "discord-agent",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [-240, -144],
+      "id": "d6396d70-cc5c-42fd-b38a-f4143e567575",
+      "name": "Webhook",
+      "webhookId": "be5d61f8-012e-4f3a-8d91-37592103412e"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://YOUR_LOCAL_IP:8765/callback",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "text",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [608, -144],
+      "id": "e14b0cf7-b494-4c07-8663-a7378452680d",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:3b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [-128, 64],
+      "id": "8464da30-5b34-4881-8031-3c26d9923fab",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "YOUR_OLLAMA_CREDENTIAL_ID",
+          "name": "Ollama account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "AI Agent": {
+      "main": [[{"node": "HTTP Request", "type": "main", "index": 0}]]
+    },
+    "Simple Memory": {
+      "ai_memory": [[{"node": "AI Agent", "type": "ai_memory", "index": 0}]]
+    },
+    "Send a message in Microsoft Outlook": {
+      "ai_tool": [[{"node": "AI Agent", "type": "ai_tool", "index": 0}]]
+    },
+    "Create an event in Microsoft Outlook": {
+      "ai_tool": [[{"node": "AI Agent", "type": "ai_tool", "index": 0}]]
+    },
+    "Webhook": {
+      "main": [[{"node": "AI Agent", "type": "main", "index": 0}]]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [[{"node": "AI Agent", "type": "ai_languageModel", "index": 0}]]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "89db9b15-4563-4ff4-803f-0f9c2cb97175",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_INSTANCE_ID"
+  },
+  "id": "EjXJzPvmP8pvvwZu",
+  "tags": []
+}
